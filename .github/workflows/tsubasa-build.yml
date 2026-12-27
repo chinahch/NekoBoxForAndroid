@@ -22,7 +22,7 @@ jobs:
         with:
           path: |
             app/libs/libcore.aar
-          key: ${{ hashFiles('.github/workflows/tsubasa-build.yml', 'golang_status', 'libcore_status') }}
+          key: libcore-go125-${{ hashFiles('golang_status', 'libcore_status') }}
       - name: Install Golang
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
@@ -74,7 +74,7 @@ jobs:
         with:
           path: |
             app/libs/libcore.aar
-          key: ${{ hashFiles('.github/workflows/tsubasa-build.yml', 'golang_status', 'libcore_status') }}
+          key: libcore-go125-${{ hashFiles('golang_status', 'libcore_status') }}
       - name: Download libyamabiko.so
         uses: actions/download-artifact@v4
         with:
@@ -89,12 +89,24 @@ jobs:
         with:
           path: ~/.gradle
           key: gradle-tsubasa-${{ hashFiles('**/*.gradle.kts') }}
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
       - name: Gradle Build
         env:
           BUILD_PLUGIN: none
+          KEYSTORE_PASS: tsubasa123
+          ALIAS_NAME: tsubasa
+          ALIAS_PASS: tsubasa123
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           echo "ndk.dir=${ANDROID_HOME}/ndk/25.0.8775105" >> local.properties
+          keytool -genkeypair -v -keystore release.keystore -alias "$ALIAS_NAME" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$KEYSTORE_PASS" -keypass "$ALIAS_PASS" \
+            -dname "CN=NekoBox Tsubasa, O=chinahch, C=CN"
           ./run init action gradle
           ./gradlew app:assemblePreviewRelease
           mkdir -p out-apk
