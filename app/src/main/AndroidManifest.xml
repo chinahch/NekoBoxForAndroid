@@ -170,6 +170,9 @@
             android:name="io.nekohasekai.sagernet.ui.profile.MieruSettingsActivity"
             android:configChanges="uiMode" />
         <activity
+            android:name="io.nekohasekai.sagernet.ui.profile.TsubasaSettingsActivity"
+            android:configChanges="uiMode" />
+        <activity
             android:name="io.nekohasekai.sagernet.ui.profile.NaiveSettingsActivity"
             android:configChanges="uiMode" />
         <activity

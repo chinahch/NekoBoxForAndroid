@@ -14,7 +14,7 @@ import moe.matsuri.nb4a.utils.JavaUtil;
 
 public class ConfigBean extends InternalBean {
 
-    public Integer type; // 0=config 1=outbound
+    public Integer type; // 0=config 1=outbound 2=tsubasa
     public String config;
 
     @Override
@@ -41,6 +41,11 @@ public class ConfigBean extends InternalBean {
     }
 
     @Override
+    public boolean canMapping() {
+        return type == null || type != 2;
+    }
+
+    @Override
     public String displayName() {
         if (JavaUtil.isNotBlank(name)) {
             return name;
@@ -50,6 +55,9 @@ public class ConfigBean extends InternalBean {
     }
 
     public String displayType() {
+        if (type != null && type == 2) {
+            return "Tsubasa";
+        }
         if (type != null && type == 1 && JavaUtil.isNotBlank(config)) {
             try {
                 JsonObject json = JavaUtil.gson.fromJson(config, JsonObject.class);

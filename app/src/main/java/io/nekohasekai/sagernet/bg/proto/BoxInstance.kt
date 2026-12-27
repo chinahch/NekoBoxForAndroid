@@ -4,6 +4,7 @@ import android.os.SystemClock
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.AbstractInstance
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
+import io.nekohasekai.sagernet.bg.YamabikoProtectServer
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.ConfigBuildResult
@@ -16,12 +17,15 @@ import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.naive.buildNaiveConfig
 import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
 import io.nekohasekai.sagernet.fmt.trojan_go.buildTrojanGoConfig
+import io.nekohasekai.sagernet.fmt.tsubasa.buildYamabikoConfig
+import io.nekohasekai.sagernet.fmt.tsubasa.isTsubasa
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
 import kotlinx.coroutines.*
 import libcore.BoxInstance
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
+import moe.matsuri.nb4a.proxy.config.ConfigBean
 import java.io.File
 
 abstract class BoxInstance(
@@ -82,6 +86,10 @@ abstract class BoxInstance(
                                 cacheFiles.add(this)
                             }
                         }
+                    }
+
+                    is ConfigBean -> if (bean.isTsubasa()) {
+                        pluginConfigs[port] = profile.type to bean.buildYamabikoConfig(port)
                     }
                 }
             }
@@ -194,6 +202,25 @@ abstract class BoxInstance(
                         }
 
                         processes.start(commands)
+                    }
+
+                    bean is ConfigBean && bean.isTsubasa() -> {
+                        val configFile = File(
+                            cacheDir, "yamabiko_${SystemClock.elapsedRealtime()}_$port.toml"
+                        )
+                        configFile.parentFile?.mkdirs()
+                        configFile.writeText(config)
+                        cacheFiles.add(configFile)
+
+                        val bin = File(app.applicationInfo.nativeLibraryDir, "libyamabiko.so")
+                        val envMap = mutableMapOf<String, String>()
+                        if (YamabikoProtectServer.isRunning) {
+                            envMap["TSUBASA_PROTECT_PATH"] = YamabikoProtectServer.socketName
+                        }
+                        processes.start(
+                            mutableListOf(bin.absolutePath, "-config", configFile.absolutePath),
+                            envMap
+                        )
                     }
                 }
             }

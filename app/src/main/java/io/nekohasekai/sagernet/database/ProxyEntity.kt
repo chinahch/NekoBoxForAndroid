@@ -25,6 +25,9 @@ import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
 import io.nekohasekai.sagernet.fmt.trojan_go.buildTrojanGoConfig
 import io.nekohasekai.sagernet.fmt.trojan_go.toUri
+import io.nekohasekai.sagernet.fmt.tsubasa.buildYamabikoConfig
+import io.nekohasekai.sagernet.fmt.tsubasa.isTsubasa
+import io.nekohasekai.sagernet.fmt.tsubasa.toTsubasaUri
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.tuic.toUri
 import io.nekohasekai.sagernet.fmt.v2ray.*
@@ -240,7 +243,7 @@ data class ProxyEntity(
             is WireGuardBean -> false
             is ShadowTLSBean -> false
             is NekoBean -> false
-            is ConfigBean -> false
+            is ConfigBean -> isTsubasa()
             else -> true
         }
     }
@@ -257,6 +260,7 @@ data class ProxyEntity(
             is HysteriaBean -> toUri()
             is TuicBean -> toUri()
             is AnyTLSBean -> toUri()
+            is ConfigBean -> if (isTsubasa()) toTsubasaUri() else toUniversalLink()
             is NekoBean -> ""
             else -> toUniversalLink()
         }
@@ -296,6 +300,11 @@ data class ProxyEntity(
                                 append("\n\n")
                                 append(bean.buildHysteria1Config(port, null))
                             }
+
+                            is ConfigBean -> if (bean.isTsubasa()) {
+                                append("\n\n")
+                                append(bean.buildYamabikoConfig(port))
+                            }
                         }
                     }
                 }
@@ -309,6 +318,7 @@ data class ProxyEntity(
             TYPE_MIERU -> true
             TYPE_NAIVE -> true
             TYPE_HYSTERIA -> !hysteriaBean!!.canUseSingBox()
+            TYPE_CONFIG -> configBean?.isTsubasa() == true
             TYPE_NEKO -> true
             else -> false
         }
@@ -470,7 +480,7 @@ data class ProxyEntity(
                 TYPE_SHADOWTLS -> ShadowTLSSettingsActivity::class.java
                 TYPE_ANYTLS -> AnyTLSSettingsActivity::class.java
                 TYPE_CHAIN -> ChainSettingsActivity::class.java
-                TYPE_CONFIG -> ConfigSettingActivity::class.java
+                TYPE_CONFIG -> if (configBean?.isTsubasa() == true) TsubasaSettingsActivity::class.java else ConfigSettingActivity::class.java
                 else -> throw IllegalArgumentException()
             }
         ).apply {

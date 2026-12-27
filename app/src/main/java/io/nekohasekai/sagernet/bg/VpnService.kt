@@ -39,6 +39,7 @@ class VpnService : BaseVpnService(),
 
     override suspend fun startProcesses() {
         DataStore.vpnService = this
+        YamabikoProtectServer.start(this)
         super.startProcesses() // launch proxy instance
     }
 
@@ -52,6 +53,7 @@ class VpnService : BaseVpnService(),
 
     @Suppress("EXPERIMENTAL_API_USAGE")
     override fun killProcesses() {
+        YamabikoProtectServer.stop()
         conn?.close()
         conn = null
         super.killProcesses()
