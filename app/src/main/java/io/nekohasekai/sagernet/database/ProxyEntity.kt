@@ -243,7 +243,7 @@ data class ProxyEntity(
             is WireGuardBean -> false
             is ShadowTLSBean -> false
             is NekoBean -> false
-            is ConfigBean -> isTsubasa()
+            is ConfigBean -> configBean?.isTsubasa() == true
             else -> true
         }
     }

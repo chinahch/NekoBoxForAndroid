@@ -61,7 +61,7 @@ data class TsubasaSpec(
         val userInfo = password.split(":", limit = 2).joinToString(":") {
             URLEncoder.encode(it, "UTF-8").replace("+", "%20")
         }
-        val hostPart = wrapIPV6Host(serverAddress)
+        val hostPart = serverAddress.wrapIPV6Host()
         val params = LinkedHashMap<String, String>()
         if (look.equals("quic", ignoreCase = true)) {
             params["look"] = "quic"
@@ -93,7 +93,7 @@ data class TsubasaSpec(
 
     fun buildYamabikoConfig(socksPort: Int): String {
         val sb = StringBuilder()
-        val hostPart = wrapIPV6Host(serverAddress)
+        val hostPart = serverAddress.wrapIPV6Host()
         val tunAddr = ip.trim().ifEmpty { "10.9.0.2/24" }
         sb.appendLine("password = \"${tomlEscape(password)}\"")
         sb.appendLine("server = \"${tomlEscape("$hostPart:$serverPort")}\"")
