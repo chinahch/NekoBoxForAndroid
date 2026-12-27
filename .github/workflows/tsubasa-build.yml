@@ -22,12 +22,13 @@ jobs:
         with:
           path: |
             app/libs/libcore.aar
-          key: ${{ hashFiles('.github/workflows/preview.yml', 'golang_status', 'libcore_status') }}
+          key: ${{ hashFiles('.github/workflows/tsubasa-build.yml', 'golang_status', 'libcore_status') }}
       - name: Install Golang
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
-          go-version: ^1.25
+          go-version: '1.25.x'
+          cache: false
       - name: Native Build
         if: steps.cache.outputs.cache-hit != 'true'
         run: ./run lib core
@@ -73,7 +74,7 @@ jobs:
         with:
           path: |
             app/libs/libcore.aar
-          key: ${{ hashFiles('.github/workflows/preview.yml', 'golang_status', 'libcore_status') }}
+          key: ${{ hashFiles('.github/workflows/tsubasa-build.yml', 'golang_status', 'libcore_status') }}
       - name: Download libyamabiko.so
         uses: actions/download-artifact@v4
         with:
