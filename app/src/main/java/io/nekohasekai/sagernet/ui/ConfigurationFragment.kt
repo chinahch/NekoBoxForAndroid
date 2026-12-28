@@ -1472,6 +1472,44 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         val profileAccess = Mutex()
         val reloadAccess = Mutex()
+        private val singleTestingIds = ConcurrentHashMap.newKeySet<Long>()
+
+        private fun retestSingleProfile(profile: ProxyEntity) {
+            if (DataStore.runningTest) return
+            if (!singleTestingIds.add(profile.id)) return
+            adapter?.let { ad ->
+                val idx = ad.configurationIdList.indexOf(profile.id)
+                if (idx >= 0) ad.notifyItemChanged(idx)
+            }
+            runOnDefaultDispatcher {
+                val target = SagerDatabase.proxyDao.getById(profile.id) ?: profile
+                try {
+                    val result = UrlTest().doTest(target)
+                    target.status = 1
+                    target.ping = result
+                    target.error = null
+                } catch (e: PluginManager.PluginNotFoundException) {
+                    target.status = 2
+                    target.error = e.readableMessage
+                } catch (e: Exception) {
+                    target.status = 3
+                    target.error = e.readableMessage
+                } finally {
+                    singleTestingIds.remove(profile.id)
+                    try {
+                        ProfileManager.updateProfile(target)
+                    } catch (e: Exception) {
+                        Logs.w(e)
+                        onMainDispatcher {
+                            adapter?.let { ad ->
+                                val idx = ad.configurationIdList.indexOf(profile.id)
+                                if (idx >= 0) ad.notifyItemChanged(idx)
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         inner class ConfigurationHolder(val view: View) : RecyclerView.ViewHolder(view),
             PopupMenu.OnMenuItemClickListener {
@@ -1567,33 +1605,58 @@ class ConfigurationFragment @JvmOverloads constructor(
                 (trafficText.parent as View).isGone =
                     (!showTraffic || proxyEntity.status <= 0) && address.isBlank()
 
-                if (proxyEntity.status <= 0) {
-                    if (showTraffic) {
-                        profileStatus.text = trafficText.text
-                        profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
-                        trafficText.text = ""
-                    } else {
-                        profileStatus.text = ""
-                    }
-                } else if (proxyEntity.status == 1) {
-                    profileStatus.text = getString(R.string.available, proxyEntity.ping)
-                    profileStatus.setTextColor(requireContext().getColour(R.color.material_green_500))
-                } else {
-                    profileStatus.setTextColor(requireContext().getColour(R.color.material_red_500))
-                    if (proxyEntity.status == 2) {
-                        profileStatus.text = proxyEntity.error
-                    }
-                }
-
-                if (proxyEntity.status == 3) {
-                    val err = proxyEntity.error ?: "<?>"
-                    val msg = Protocols.genFriendlyMsg(err)
-                    profileStatus.text = if (msg != err) msg else getString(R.string.unavailable)
-                    profileStatus.setOnClickListener {
-                        alert(err).tryToShow()
-                    }
-                } else {
+                val isTesting = singleTestingIds.contains(proxyEntity.id)
+                if (isTesting) {
+                    profileStatus.text = getString(R.string.connection_test_testing)
+                    profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
                     profileStatus.setOnClickListener(null)
+                    profileStatus.setOnLongClickListener(null)
+                    profileStatus.isClickable = false
+                    profileStatus.isLongClickable = false
+                } else {
+                    if (proxyEntity.status <= 0) {
+                        if (showTraffic) {
+                            profileStatus.text = trafficText.text
+                            profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
+                            trafficText.text = ""
+                        } else {
+                            profileStatus.text = ""
+                        }
+                    } else if (proxyEntity.status == 1) {
+                        profileStatus.text = getString(R.string.available, proxyEntity.ping)
+                        profileStatus.setTextColor(requireContext().getColour(R.color.material_green_500))
+                    } else {
+                        profileStatus.setTextColor(requireContext().getColour(R.color.material_red_500))
+                        if (proxyEntity.status == 2) {
+                            profileStatus.text = proxyEntity.error
+                        }
+                    }
+
+                    if (proxyEntity.status == 3) {
+                        val err = proxyEntity.error ?: "<?>"
+                        val msg = Protocols.genFriendlyMsg(err)
+                        profileStatus.text = if (msg != err) msg else getString(R.string.unavailable)
+                    }
+
+                    if (!select && proxyEntity.status in 1..3) {
+                        profileStatus.setOnClickListener {
+                            retestSingleProfile(proxyEntity)
+                        }
+                        if (proxyEntity.status == 3 && !proxyEntity.error.isNullOrBlank()) {
+                            profileStatus.setOnLongClickListener {
+                                alert(proxyEntity.error!!).tryToShow()
+                                true
+                            }
+                        } else {
+                            profileStatus.setOnLongClickListener(null)
+                            profileStatus.isLongClickable = false
+                        }
+                    } else {
+                        profileStatus.setOnClickListener(null)
+                        profileStatus.setOnLongClickListener(null)
+                        profileStatus.isClickable = false
+                        profileStatus.isLongClickable = false
+                    }
                 }
 
                 editButton.setOnClickListener {
