@@ -203,11 +203,16 @@ class SagerNet : Application(),
         var underlyingNetwork: Network? = null
 
         var appVersionNameForDisplay = {
-            var n = BuildConfig.VERSION_NAME
-            if (isPreview) {
-                n += " " + BuildConfig.PRE_VERSION_NAME
-            } else if (!isOss) {
-                n += " ${BuildConfig.FLAVOR}"
+            var n = if (isPreview && BuildConfig.PRE_VERSION_NAME.contains("tsubasa", ignoreCase = true)) {
+                BuildConfig.PRE_VERSION_NAME
+            } else {
+                var base = BuildConfig.VERSION_NAME
+                if (isPreview) {
+                    base += " " + BuildConfig.PRE_VERSION_NAME
+                } else if (!isOss) {
+                    base += " ${BuildConfig.FLAVOR}"
+                }
+                base
             }
             if (BuildConfig.DEBUG) {
                 n += " DEBUG"

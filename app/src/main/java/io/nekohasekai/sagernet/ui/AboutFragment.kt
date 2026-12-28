@@ -34,6 +34,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import moe.matsuri.nb4a.utils.Util
+import org.json.JSONArray
 import org.json.JSONObject
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
@@ -83,7 +84,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .subText(SagerNet.appVersionNameForDisplay)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases"
+                                        "https://github.com/chinahch/NekoBoxForAndroid/releases"
                                     )
                                 }
                                 .build())
@@ -183,7 +184,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid"
+                                        "https://github.com/chinahch/NekoBoxForAndroid"
 
                                     )
                                 }
@@ -211,6 +212,22 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
             }
         }
 
+        private fun isNewerTsubasaRelease(remoteTag: String, remoteName: String, localVer: String): Boolean {
+            val remoteNorm = remoteTag.trim().removePrefix("v").removePrefix("V")
+            val localNorm = localVer.trim().removePrefix("v").removePrefix("V")
+            if (remoteNorm.isBlank()) return false
+            if (remoteNorm.equals(localNorm, ignoreCase = true)) return false
+            val re = Regex("""^(.*-tsubasa)\.(\d+)$""", RegexOption.IGNORE_CASE)
+            val rm = re.matchEntire(remoteNorm)
+            val lm = re.matchEntire(localNorm)
+            if (rm != null && lm != null && rm.groupValues[1].equals(lm.groupValues[1], ignoreCase = true)) {
+                val remoteBuild = rm.groupValues[2].toIntOrNull() ?: return false
+                val localBuild = lm.groupValues[2].toIntOrNull() ?: return false
+                return remoteBuild > localBuild
+            }
+            return !remoteName.equals(localVer, ignoreCase = true) && !remoteName.contains(localNorm, ignoreCase = true)
+        }
+
         fun checkUpdate(checkPreview: Boolean) {
             runOnIoDispatcher {
                 try {
@@ -220,29 +237,30 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                     }
                     val response = client.newRequest().apply {
                         if (checkPreview) {
-                            setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/tags/preview")
+                            setURL("https://api.github.com/repos/chinahch/NekoBoxForAndroid/releases?per_page=1")
                         } else {
-                            setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/latest")
+                            setURL("https://api.github.com/repos/chinahch/NekoBoxForAndroid/releases/latest")
                         }
                     }.execute()
-                    val release = JSONObject(Util.getStringBox(response.contentString))
-                    val releaseName = release.getString("name")
-                    val releaseUrl = release.getString("html_url")
-                    var haveUpdate = releaseName.isNotBlank()
-                    haveUpdate = if (isPreview) {
-                        if (checkPreview) {
-                            haveUpdate && releaseName != BuildConfig.PRE_VERSION_NAME
-                        } else {
-                            // User: 1.3.9 pre-1.4.0 Stable: 1.3.9 -> No update
-                            haveUpdate && releaseName != BuildConfig.VERSION_NAME
+                    val body = Util.getStringBox(response.contentString)
+                    val release = if (checkPreview) {
+                        val arr = JSONArray(body)
+                        if (arr.length() == 0) {
+                            runOnMainDispatcher {
+                                Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
+                            }
+                            return@runOnIoDispatcher
                         }
+                        arr.getJSONObject(0)
                     } else {
-                        // User: 1.4.0 Preview: pre-1.4.0 -> No update
-                        // User: 1.4.0 Preview: pre-1.4.1 -> Update
-                        // User: 1.4.0 Stable: 1.4.0 -> No update
-                        // User: 1.4.0 Stable: 1.4.1 -> Update
-                        haveUpdate && !releaseName.contains(BuildConfig.VERSION_NAME)
+                        JSONObject(body)
                     }
+                    val releaseTag = release.optString("tag_name")
+                    val releaseName = release.optString("name").ifBlank { releaseTag }
+                    val releaseUrl = release.optString("html_url")
+                        .ifBlank { "https://github.com/chinahch/NekoBoxForAndroid/releases" }
+                    val localVer = BuildConfig.PRE_VERSION_NAME.ifBlank { BuildConfig.VERSION_NAME }
+                    val haveUpdate = isNewerTsubasaRelease(releaseTag, releaseName, localVer)
                     runOnMainDispatcher {
                         if (haveUpdate) {
                             val context = requireContext()

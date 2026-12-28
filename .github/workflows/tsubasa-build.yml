@@ -100,6 +100,8 @@ jobs:
           KEYSTORE_PASS: tsubasa123
           ALIAS_NAME: tsubasa
           ALIAS_PASS: tsubasa123
+          TSUBASA_VERSION_TAG: v1.4.2-tsubasa.${{ github.run_number }}
+          TSUBASA_BUILD_NUM: ${{ github.run_number }}
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           echo "ndk.dir=${ANDROID_HOME}/ndk/25.0.8775105" >> local.properties

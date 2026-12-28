@@ -144,10 +144,13 @@ fun Project.setupApp() {
     val pkgName = requireMetadata().getProperty("PACKAGE_NAME")
     val verName = requireMetadata().getProperty("VERSION_NAME")
     val verCode = (requireMetadata().getProperty("VERSION_CODE").toInt()) * 5
+    val tsubasaTag = System.getenv("TSUBASA_VERSION_TAG")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: requireMetadata().getProperty("PRE_VERSION_NAME")
+    val extraCode = System.getenv("TSUBASA_BUILD_NUM")?.trim()?.toIntOrNull() ?: 0
     android.apply {
         defaultConfig {
             applicationId = pkgName
-            versionCode = verCode
+            versionCode = verCode + extraCode
             versionName = verName
             buildConfigField("String", "PRE_VERSION_NAME", "\"\"")
         }
@@ -185,7 +188,7 @@ fun Project.setupApp() {
                 buildConfigField(
                     "String",
                     "PRE_VERSION_NAME",
-                    "\"${requireMetadata().getProperty("PRE_VERSION_NAME")}\""
+                    "\"$tsubasaTag\""
                 )
             }
         }
@@ -197,7 +200,7 @@ fun Project.setupApp() {
                 outputFileName = if (isPreview) {
                     outputFileName.replace(
                         project.name,
-                        "NekoBox-" + requireMetadata().getProperty("PRE_VERSION_NAME")
+                        "NekoBox-$tsubasaTag"
                     ).replace("-preview", "")
                 } else {
                     outputFileName.replace(project.name, "NekoBox-$versionName")
