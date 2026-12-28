@@ -50,7 +50,7 @@ jobs:
       - name: Build libyamabiko.so
         working-directory: yamabiko-src
         run: |
-          CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../libyamabiko.so ./cmd/yamabiko
+          CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags purego -trimpath -ldflags="-s -w" -o ../libyamabiko.so ./cmd/yamabiko
           ls -lh ../libyamabiko.so
           sha256sum ../libyamabiko.so
       - name: Upload libyamabiko.so
