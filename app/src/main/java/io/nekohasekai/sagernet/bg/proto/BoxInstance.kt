@@ -214,8 +214,9 @@ abstract class BoxInstance(
 
                         val bin = File(app.applicationInfo.nativeLibraryDir, "libyamabiko.so")
                         val envMap = mutableMapOf<String, String>()
-                        if (YamabikoProtectServer.isRunning) {
-                            envMap["TSUBASA_PROTECT_PATH"] = YamabikoProtectServer.socketName
+                        val protectSocket = YamabikoProtectServer.resolveActiveSocketName()
+                        if (protectSocket.isNotEmpty()) {
+                            envMap["TSUBASA_PROTECT_PATH"] = protectSocket
                         }
                         processes.start(
                             mutableListOf(bin.absolutePath, "-config", configFile.absolutePath),
