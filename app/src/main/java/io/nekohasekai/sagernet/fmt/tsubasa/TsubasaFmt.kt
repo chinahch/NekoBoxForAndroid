@@ -91,9 +91,10 @@ data class TsubasaSpec(
         return value.replace("\\", "\\\\").replace("\"", "\\\"")
     }
 
-    fun buildYamabikoConfig(socksPort: Int): String {
+    fun buildYamabikoConfig(socksPort: Int, resolvedHost: String? = null): String {
         val sb = StringBuilder()
-        val hostPart = serverAddress.wrapIPV6Host()
+        val effectiveHost = resolvedHost?.trim()?.takeIf { it.isNotEmpty() } ?: serverAddress
+        val hostPart = effectiveHost.wrapIPV6Host()
         val tunAddr = ip.trim().ifEmpty { "10.9.0.2/24" }
         sb.appendLine("password = \"${tomlEscape(password)}\"")
         sb.appendLine("server = \"${tomlEscape("$hostPart:$serverPort")}\"")
@@ -153,7 +154,8 @@ fun ConfigBean.isTsubasa(): Boolean = type == CONFIG_TYPE_TSUBASA
 
 fun ConfigBean.toTsubasaSpec(): TsubasaSpec = TsubasaSpec.fromJson(config, name, serverAddress, serverPort)
 
-fun ConfigBean.buildYamabikoConfig(socksPort: Int): String = toTsubasaSpec().buildYamabikoConfig(socksPort)
+fun ConfigBean.buildYamabikoConfig(socksPort: Int, resolvedHost: String? = null): String =
+    toTsubasaSpec().buildYamabikoConfig(socksPort, resolvedHost)
 
 fun ConfigBean.toTsubasaUri(): String = toTsubasaSpec().toUri()
 

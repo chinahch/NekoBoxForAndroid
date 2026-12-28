@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.bg.proto
 
 import android.os.SystemClock
+import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.AbstractInstance
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
@@ -19,6 +20,7 @@ import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
 import io.nekohasekai.sagernet.fmt.trojan_go.buildTrojanGoConfig
 import io.nekohasekai.sagernet.fmt.tsubasa.buildYamabikoConfig
 import io.nekohasekai.sagernet.fmt.tsubasa.isTsubasa
+import io.nekohasekai.sagernet.fmt.tsubasa.toTsubasaSpec
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
 import kotlinx.coroutines.*
@@ -27,6 +29,10 @@ import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
 import moe.matsuri.nb4a.proxy.config.ConfigBean
 import java.io.File
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.UnknownHostException
 
 abstract class BoxInstance(
     val profile: ProxyEntity
@@ -54,6 +60,27 @@ abstract class BoxInstance(
 
     protected open suspend fun loadConfig() {
         box = Libcore.newSingBoxInstance(config.config, LocalResolverImpl)
+    }
+
+    private suspend fun resolveTsubasaHost(host: String): String {
+        val clean = host.trim().unwrapIPV6Host()
+        if (clean.isEmpty() || clean.isIpAddress()) return clean
+        return withContext(Dispatchers.IO) {
+            val addrs = runCatching {
+                SagerNet.underlyingNetwork?.getAllByName(clean)
+            }.getOrNull()?.takeIf { it.isNotEmpty() }
+                ?: runCatching { InetAddress.getAllByName(clean) }.getOrNull()
+            if (addrs.isNullOrEmpty()) {
+                throw UnknownHostException("Unable to resolve Tsubasa server: $clean")
+            }
+            val ipv4 = addrs.firstOrNull { it is Inet4Address }?.hostAddress?.substringBefore('%')
+            val ipv6 = addrs.firstOrNull { it is Inet6Address }?.hostAddress?.substringBefore('%')
+            val chosen = when (DataStore.ipv6Mode) {
+                IPv6Mode.ONLY, IPv6Mode.PREFER -> ipv6 ?: ipv4
+                else -> ipv4 ?: ipv6
+            }
+            chosen ?: addrs.first().hostAddress?.substringBefore('%') ?: clean
+        }
     }
 
     open suspend fun init() {
@@ -89,7 +116,9 @@ abstract class BoxInstance(
                     }
 
                     is ConfigBean -> if (bean.isTsubasa()) {
-                        pluginConfigs[port] = profile.type to bean.buildYamabikoConfig(port)
+                        val spec = bean.toTsubasaSpec()
+                        val resolvedHost = resolveTsubasaHost(spec.serverAddress)
+                        pluginConfigs[port] = profile.type to spec.buildYamabikoConfig(port, resolvedHost)
                     }
                 }
             }
