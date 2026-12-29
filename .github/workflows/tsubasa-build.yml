@@ -33,7 +33,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: ./run lib core
   yamabiko:
-    name: Build yamabiko 313.43 (android/arm64)
+    name: Build yamabiko 313.70 (android/arm64)
     runs-on: ubuntu-latest
     steps:
       - name: Install Go 1.27.5
@@ -131,4 +131,4 @@ jobs:
           TAG="v1.4.2-tsubasa.${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" out-apk/NekoBox-Tsubasa-arm64-v8a.apk out-apk/SHA256SUMS.txt \
             --title "NekoBox Tsubasa 1.4.2-tsubasa.${GITHUB_RUN_NUMBER}" \
-            --notes "Built from MatsuriDayo/NekoBoxForAndroid + chinahch/yamabiko (313.43). Supports ?format=tsubasa, ?format=tsubasa-b64, ?format=yamabiko-ios, and ?format=nekobox-tsubasa subscriptions with full sing-box routing."
+            --notes "Built from MatsuriDayo/NekoBoxForAndroid + chinahch/yamabiko (313.70). Supports ?format=tsubasa, ?format=tsubasa-b64, ?format=yamabiko-ios, and ?format=nekobox-tsubasa subscriptions with full sing-box routing."
